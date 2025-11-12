@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Stopwatch - With History & IST Time</title>
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    text-align: center;
+    padding: 2rem;
+    background: linear-gradient(135deg, #4073c8 0%, #78e6de 100%);
+    min-height: 100vh;
+    margin: 0;
+  }
+  .page-border {
+    border: 6px solid #4073c8;
+    border-radius: 26px;
+    max-width: 700px;
+    margin: 2rem auto;
+    padding: 2rem 1rem 2.5rem 1rem;
+    background: rgba(255,255,255,0.96);
+    box-shadow: 0 12px 32px rgba(48,75,154,0.12);
+  }
+  #ist-time {
+    color: #4073c8;
+    font-weight: bold;
+    margin-bottom: 1.2rem;
+    font-size: 1.3rem;
+    background: rgba(255,255,255,0.7);
+    border-radius: 22px;
+    display: inline-block;
+    padding: 0.25rem 1.5rem 0.25rem 1.5rem;
+    box-shadow: 0 2px 12px #4073c822;
+    letter-spacing: 1px;
+  }
+  #stopwatch-container {
+    display: inline-block;
+    background: rgba(255,255,255,0.93);
+    border-radius: 50%;
+    width: 340px;
+    height: 340px;
+    box-shadow: 0 10px 40px rgba(48,75,154,0.3);
+    margin-bottom: 1.5rem;
+    position: relative;
+    border: 8px solid #4073c8;
+  }
+  #stopwatch {
+    font-size: 2.6rem;
+    letter-spacing: 2px;
+    font-variant-numeric: tabular-nums;
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%,-50%);
+    width: 90%;
+    word-break: break-all;
+    color: #2a415e;
+    font-weight: bold;
+  }
+  button {
+    font-size: 1.1rem;
+    padding: 0.5rem 1.2rem;
+    margin: 0.3rem;
+    margin-bottom: 0.7rem;
+    cursor: pointer;
+    border: none;
+    border-radius: 25px;
+    background: #4073c8;
+    color: #fff;
+    transition: background 0.3s;
+  }
+  .stop-btn {
+    background: #e74c3c;
+  }
+  .stop-btn:not(:disabled):hover {
+    background: #c0392b;
+  }
+  button:disabled {
+    background: #a0a0a0 !important;
+    cursor: not-allowed;
+  }
+  button:not(:disabled):hover {
+    background: #2f56a6;
+  }
+  #laps {
+    max-width: 400px;
+    margin: 1.5rem auto 0 auto;
+    text-align: left;
+    background: rgba(255,255,255,0.85);
+    padding: 1rem;
+    border-radius: 12px;
+    box-shadow: 0 8px 30px rgba(64,115,200,0.15);
+  }
+  #laps h3 {
+    margin-top: 0;
+    color: #4073c8;
+  }
+  .lap-time {
+    border-bottom: 1px solid #dde6f5;
+    padding: 0.25rem 0;
+    color: #2a415e;
+  }
+  #history {
+    max-width: 400px;
+    margin: 2rem auto 0 auto;
+    text-align: left;
+    background: rgba(255,255,255,0.92);
+    padding: 1rem;
+    border-radius: 12px;
+    box-shadow: 0 8px 30px rgba(64,115,200,0.09);
+  }
+  #history h3 {
+    margin-top: 0;
+    color: #e74c3c;
+  }
+  .job-time {
+    border-bottom: 1px solid #ec9d92;
+    padding: 0.25rem 0;
+    color: #c0392b;
+    font-weight: bold;
+  }
+  .job-laps {
+    font-size: 0.95em;
+    color: #2a415e;
+    margin-bottom: 0.5em;
+  }
+</style>
+</head>
+<body>
+<div class="page-border">
+  <div id="ist-time">IST Time: </div>
+  <h1 style="color:#4073c8;text-shadow:0 3px 12px #2a415e50;">Stopwatch</h1>
+  <div id="stopwatch-container">
+    <div id="stopwatch">00:00:00.000</div>
+  </div>
+  <div>
+    <button id="startBtn">Start</button>
+    <button id="stopBtn" class="stop-btn" disabled>Stop</button>
+    <button id="lapBtn" disabled>Lap</button>
+    <button id="resetBtn" disabled>Reset</button>
+  </div>
+  <div id="laps">
+    <h3>Lap Times</h3>
+    <div id="lapList"></div>
+  </div>
+  <div id="history">
+    <h3>History</h3>
+    <div id="historyList"></div>
+  </div>
+</div>
+
+<script>
+  // ---- IST TIME FUNCTIONALITY ----
+  function updateISTTime() {
+    // Get current time in UTC, offset for IST (+5:30)
+    const nowUTC = new Date();
+    // 330 minutes = 5 * 60 + 30
+    const istOffset = 330; 
+    const utc = nowUTC.getTime() + (nowUTC.getTimezoneOffset() * 60000);
+    const istTime = new Date(utc + (istOffset * 60000));
+    // Format IST time as HH:MM:SS
+    const hours = istTime.getHours().toString().padStart(2, '0');
+    const minutes = istTime.getMinutes().toString().padStart(2, '0');
+    const seconds = istTime.getSeconds().toString().padStart(2, '0');
+    document.getElementById('ist-time').textContent = `IST Time: ${hours}:${minutes}:${seconds}`;
+  }
+  // Update every second
+  setInterval(updateISTTime, 1000);
+  updateISTTime();
+  // ---- STOPWATCH FUNCTIONALITY ----
+  let startTime = 0;
+  let elapsedTime = 0;
+  let timerInterval;
+  let running = false;
+  let stopped = false;
+  let lapTimes = [];
+
+  const stopwatch = document.getElementById('stopwatch');
+  const startBtn = document.getElementById('startBtn');
+  const stopBtn = document.getElementById('stopBtn');
+  const lapBtn = document.getElementById('lapBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const lapList = document.getElementById('lapList');
+  const historyList = document.getElementById('historyList');
+
+  // Array to hold job history (max 4)
+  let jobHistory = [];
+
+  function formatTime(time) {
+    const milliseconds = time % 1000;
+    const totalSeconds = Math.floor(time / 1000);
+    const seconds = totalSeconds % 60;
+    const totalMinutes = Math.floor(totalSeconds / 60);
+    const minutes = totalMinutes % 60;
+    const hours = Math.floor(totalMinutes / 60);
+
+    return (
+      (hours < 10 ? '0' + hours : hours) + ':' +
+      (minutes < 10 ? '0' + minutes : minutes) + ':' +
+      (seconds < 10 ? '0' + seconds : seconds) + '.' +
+      milliseconds.toString().padStart(3, '0')
+    );
+  }
+
+  function updateTime() {
+    elapsedTime = Date.now() - startTime;
+    stopwatch.textContent = formatTime(elapsedTime);
+  }
+
+  startBtn.addEventListener('click', () => {
+    if (!running) {
+      startTime = Date.now() - elapsedTime;
+      timerInterval = setInterval(updateTime, 10);
+      running = true;
+      stopped = false;
+      startBtn.disabled = true;
+      stopBtn.disabled = false;
+      lapBtn.disabled = false;
+      resetBtn.disabled = true;
+    }
+  });
+
+  stopBtn.addEventListener('click', () => {
+    if (running) {
+      clearInterval(timerInterval);
+      running = false;
+      stopped = true;
+      startBtn.disabled = false;
+      stopBtn.disabled = true;
+      lapBtn.disabled = true;
+      resetBtn.disabled = false;
+
+      // Store history (max 4 jobs)
+      addJobHistory(elapsedTime, lapTimes.slice());
+    }
+  });
+
+  lapBtn.addEventListener('click', () => {
+    if (running) {
+      lapTimes.push(elapsedTime);
+      displayLaps();
+    }
+  });
+
+  resetBtn.addEventListener('click', () => {
+    elapsedTime = 0;
+    lapTimes = [];
+    stopwatch.textContent = '00:00:00.000';
+    lapList.innerHTML = '';
+    running = false;
+    stopped = false;
+    startBtn.disabled = false;
+    stopBtn.disabled = true;
+    lapBtn.disabled = true;
+    resetBtn.disabled = true;
+  });
+
+  function displayLaps() {
+    lapList.innerHTML = '';
+    lapTimes.forEach((lapTime, index) => {
+      const lapDiv = document.createElement('div');
+      lapDiv.classList.add('lap-time');
+      lapDiv.textContent = `Lap ${index + 1}: ${formatTime(lapTime)}`;
+      lapList.appendChild(lapDiv);
+    });
+  }
+
+  function addJobHistory(jobTime, jobLaps) {
+    // Remove oldest history entry if more than 4
+    if (jobHistory.length >= 4) {
+      jobHistory.shift();
+    }
+    // Add new history entry
+    jobHistory.push({jobTime, jobLaps});
+
+    displayHistory();
+  }
+
+  function displayHistory() {
+    historyList.innerHTML = '';
+    if (jobHistory.length === 0) {
+      historyList.innerHTML = '<div>No history yet.</div>';
+      return;
+    }
+    jobHistory.slice().reverse().forEach((job, idx) => {
+      // Display job time
+      const jobDiv = document.createElement('div');
+      jobDiv.classList.add('job-time');
+      jobDiv.textContent = `Job ${jobHistory.length-idx}: ${formatTime(job.jobTime)}`;
+
+      // Display laps for this job
+      if (job.jobLaps && job.jobLaps.length > 0) {
+        const lapsDiv = document.createElement('div');
+        lapsDiv.classList.add('job-laps');
+        lapsDiv.innerHTML = job.jobLaps
+          .map((lapTime, i) => `Lap ${i+1}: ${formatTime(lapTime)}`)
+          .join('<br>');
+        jobDiv.appendChild(lapsDiv);
+      }
+
+      historyList.appendChild(jobDiv);
+    });
+  }
+
+  // Initialize UI states
+  resetBtn.disabled = true;
+  lapBtn.disabled = true;
+  stopBtn.disabled = true;
+  startBtn.disabled = false;
+  displayHistory();
+</script>
+</body>
+</html>
